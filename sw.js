@@ -1,4 +1,5 @@
-const CACHE = "pmi-rechnungen-v1";
+const CACHE = "pmi-rechnungen-v2";
+const APP_SHELL = ["./", "./index.html", "./style.css", "./app.js", "./manifest.json"];
 const ASSETS = [
   "./",
   "./index.html",
@@ -25,6 +26,28 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
+  const url = new URL(event.request.url);
+  const isAppShell = url.origin === location.origin &&
+    APP_SHELL.some((p) => url.pathname.endsWith(p.replace("./", "")) || url.pathname === "/" + p.replace("./", ""));
+
+  if (isAppShell) {
+    // App-Shell (HTML/JS/CSS/Manifest): immer zuerst das Netz versuchen, damit
+    // Updates sofort beim naechsten Oeffnen ankommen - Cache nur als
+    // Offline-Fallback, nie als "stale" Vorschau einer veralteten Version.
+    event.respondWith(
+      fetch(event.request)
+        .then((resp) => {
+          if (resp && resp.ok) {
+            const copy = resp.clone();
+            caches.open(CACHE).then((cache) => cache.put(event.request, copy));
+          }
+          return resp;
+        })
+        .catch(() => caches.match(event.request))
+    );
+    return;
+  }
+
   event.respondWith(
     caches.match(event.request).then((cached) => {
       const network = fetch(event.request)
