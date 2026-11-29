@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>PMI Rechnungen</title>
+<meta name="theme-color" content="#0b2545" />
+<link rel="manifest" href="manifest.json" />
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+<link rel="icon" href="icons/favicon-32.png" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="PMI Rechnungen" />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+<!-- ===== PIN-Sperre ===== -->
+<div id="lock-screen" class="screen">
+  <div class="lock-card">
+    <div class="brand-mark">
+      <div class="brand-doc">
+        <span></span><span></span><span class="accent"></span>
+      </div>
+    </div>
+    <h1 class="lock-title">PMI Rechnungen</h1>
+    <p class="lock-sub" id="lock-sub">PIN eingeben</p>
+
+    <div class="pin-dots" id="pin-dots">
+      <i></i><i></i><i></i><i></i>
+    </div>
+    <p class="lock-error" id="lock-error" hidden></p>
+
+    <div class="keypad" id="keypad">
+      <button data-k="1">1</button>
+      <button data-k="2">2</button>
+      <button data-k="3">3</button>
+      <button data-k="4">4</button>
+      <button data-k="5">5</button>
+      <button data-k="6">6</button>
+      <button data-k="7">7</button>
+      <button data-k="8">8</button>
+      <button data-k="9">9</button>
+      <button class="ghost" id="biometric-btn" hidden aria-label="Face ID / Touch ID">⊙</button>
+      <button data-k="0">0</button>
+      <button class="ghost" id="backspace-btn" aria-label="Löschen">⌫</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== Haupt-App ===== -->
+<div id="app" class="screen" hidden>
+
+  <header class="topbar">
+    <div class="topbar-brand">
+      <div class="brand-doc small"><span></span><span></span><span class="accent"></span></div>
+      <div>
+        <div class="topbar-title">PMI Rechnungen</div>
+        <div class="topbar-sub">Andreas Schön · APICS/CPIM/CSCP-Trainer</div>
+      </div>
+    </div>
+    <button class="icon-btn" id="lock-now-btn" title="Sperren">⏻</button>
+  </header>
+
+  <nav class="tabs">
+    <button class="tab active" data-tab="neu">Neue Rechnung</button>
+    <button class="tab" data-tab="liste">Rechnungen</button>
+    <button class="tab" data-tab="einstellungen">Mehr</button>
+  </nav>
+
+  <!-- --- Tab: Neue Rechnung --- -->
+  <main class="tab-panel active" id="tab-neu">
+    <form id="invoice-form">
+
+      <section class="card">
+        <h2>Termin</h2>
+        <label class="field">
+          <span>Rechnungsdatum</span>
+          <input type="date" id="f-rechnungsdatum" required />
+        </label>
+        <div class="preview-row">
+          <span>Rechnungsnummer (Vorschlag)</span>
+          <strong id="preview-rn">–</strong>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Kurs</h2>
+        <label class="field">
+          <span>Kurstyp</span>
+          <select id="f-kurstyp" required>
+            <option value="">Bitte wählen…</option>
+            <optgroup label="Public">
+              <option>Public CPIM</option>
+              <option>Public CSCP</option>
+              <option>Public CTSC</option>
+            </optgroup>
+            <optgroup label="Inhouse / Sonstige">
+              <option>Inhouse CPIM</option>
+              <option>Inhouse CSCP</option>
+              <option>Inhouse CTSC</option>
+              <option>SC Essentials</option>
+              <option>S&amp;OP Training</option>
+            </optgroup>
+            <option>Weiteres</option>
+          </select>
+        </label>
+
+        <label class="field" id="field-kurstitel" hidden>
+          <span>Kurstitel</span>
+          <input type="text" id="f-kurstitel" placeholder="z.B. Gastvortrag Lean Basics" />
+        </label>
+
+        <label class="field" id="field-ort-public" hidden>
+          <span>Ort</span>
+          <select id="f-ort-select">
+            <option>München</option>
+            <option>Berlin</option>
+            <option>Düsseldorf</option>
+            <option>Hamburg</option>
+            <option>Virtual Classroom</option>
+            <option value="__frei__">Andere Stadt…</option>
+          </select>
+        </label>
+
+        <label class="field" id="field-ort-frei" hidden>
+          <span id="label-ort-frei">Ort / Unternehmen + Standort</span>
+          <input type="text" id="f-ort" placeholder="z.B. KSB Frankenthal" />
+        </label>
+
+        <label class="field checkbox-field" id="field-virtual" hidden>
+          <input type="checkbox" id="f-virtual" />
+          <span>Virtual Classroom (keine Reisekosten)</span>
+        </label>
+
+        <div class="field-row">
+          <label class="field">
+            <span>Datum von</span>
+            <input type="date" id="f-von" required />
+          </label>
+          <label class="field">
+            <span>Datum bis</span>
+            <input type="date" id="f-bis" required />
+          </label>
+        </div>
+        <label class="field">
+          <span>Tage <small>(automatisch, überschreibbar)</small></span>
+          <input type="number" id="f-tage" step="0.5" min="0" />
+        </label>
+      </section>
+
+      <section class="card">
+        <h2>Abrechnung <small>(Appendix A)</small></h2>
+        <label class="field">
+          <span>Abrechnungsart</span>
+          <select id="f-abrechnungsart" required>
+            <option>Präsenztraining</option>
+            <option>Online-Training</option>
+            <option>Welcome Session</option>
+            <option>Kursbetreuung ASCM-Zertifikate</option>
+            <option>Gastbeitrag</option>
+          </select>
+        </label>
+
+        <label class="field" id="field-stunden">
+          <span id="label-stunden">Stunden pro Tag</span>
+          <input type="number" id="f-stunden" step="0.25" min="0" placeholder="z.B. 10" />
+          <small class="hint" id="hint-stunden">Wird automatisch mit den Tagen multipliziert.</small>
+        </label>
+
+        <label class="field" id="field-anzahl" hidden>
+          <span id="label-anzahl">Anzahl</span>
+          <input type="number" id="f-anzahl" step="1" min="0" />
+        </label>
+
+        <label class="field checkbox-field" id="field-lead" hidden>
+          <input type="checkbox" id="f-lead" />
+          <span>Lead-Trainer-Pauschale (1.000€)</span>
+        </label>
+
+        <label class="field" id="field-gastbeitrag-art" hidden>
+          <span>Gastbeitrag-Art</span>
+          <select id="f-gastbeitrag-art">
+            <option value="erstmalig">Erstmalig (200€)</option>
+            <option value="wiederholung">Wiederholung (50€)</option>
+          </select>
+        </label>
+
+        <div class="preview-row highlight">
+          <span>Honorar</span>
+          <strong id="preview-honorar">0,00 €</strong>
+        </div>
+        <p class="hint" id="honorar-erklaerung"></p>
+      </section>
+
+      <section class="card" id="card-reisekosten">
+        <h2>Reisekosten</h2>
+        <label class="field">
+          <span>Entfernung <small>(km, automatisch/überschreibbar)</small></span>
+          <input type="number" id="f-distanz" step="1" min="0" />
+        </label>
+        <label class="field">
+          <span>Zusatzbetrag <small>(z.B. Parkkosten)</small></span>
+          <input type="number" id="f-zusatz" step="0.01" min="0" placeholder="0" />
+        </label>
+        <div class="preview-row">
+          <span>Reisekostenpauschale</span>
+          <strong id="preview-reisekosten">0,00 €</strong>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="preview-row total">
+          <span>Summe</span>
+          <strong id="preview-summe">0,00 €</strong>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Empfänger</h2>
+        <p class="static-text">PMI Production Management Institute GmbH<br/>Fraunhoferstraße 22<br/>82152 Planegg</p>
+        <label class="field">
+          <span>E-Mail-Adresse PMI-Team <small>(für Versand)</small></span>
+          <input type="email" id="f-empfaenger-email" placeholder="team@pmi-m.de" />
+        </label>
+      </section>
+
+      <button type="submit" class="btn-primary" id="submit-btn">Rechnung erstellen</button>
+    </form>
+  </main>
+
+  <!-- --- Tab: Liste --- -->
+  <main class="tab-panel" id="tab-liste">
+    <div class="list-header">
+      <h2>Alle Rechnungen</h2>
+      <div class="sync-badge" id="sync-badge">● Lokal gespeichert</div>
+    </div>
+    <div id="invoice-list" class="invoice-list"></div>
+  </main>
+
+  <!-- --- Tab: Mehr --- -->
+  <main class="tab-panel" id="tab-einstellungen">
+    <section class="card">
+      <h2>Sicherheit</h2>
+      <button class="btn-secondary" id="change-pin-btn">PIN ändern</button>
+      <button class="btn-secondary" id="setup-biometric-btn">Face ID / Touch ID einrichten</button>
+    </section>
+    <section class="card">
+      <h2>OneDrive-Synchronisation</h2>
+      <p class="hint">
+        Einmalig: Azure-App-Registrierung anlegen (siehe README, Abschnitt
+        "Phase 2"), dann hier die Client-ID eintragen und verbinden. Nach dem
+        Verbinden wird jede neu erstellte Rechnung automatisch zusätzlich in
+        deine OneDrive hochgeladen - ein Mac-Skript holt sie von dort ab.
+      </p>
+      <label class="field">
+        <span>Azure Client-ID</span>
+        <input type="text" id="f-client-id" placeholder="z.B. 3f9a1c2e-...-...-...-..." />
+      </label>
+      <button class="btn-secondary" id="save-client-id-btn">Client-ID speichern</button>
+      <button class="btn-primary" id="connect-onedrive-btn" style="margin-top:4px">Mit OneDrive verbinden</button>
+      <p class="hint" id="onedrive-status" style="margin-top:10px">Nicht verbunden.</p>
+    </section>
+    <section class="card">
+      <h2>Über diese App</h2>
+      <p class="hint">PMI Rechnungen · Version 1.0 · Appendix-A-Sätze 2026</p>
+    </section>
+  </main>
+
+</div>
+
+<!-- Signatur-Detail-Ansicht einer Rechnung -->
+<div id="detail-sheet" class="sheet" hidden>
+  <div class="sheet-content">
+    <div class="sheet-handle"></div>
+    <h2 id="detail-title">Rechnung</h2>
+    <div id="detail-body"></div>
+    <div class="sheet-actions">
+      <button class="btn-primary" id="detail-share-btn">Teilen (Mail / WhatsApp)</button>
+      <button class="btn-secondary" id="detail-close-btn">Schließen</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast" hidden></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@3.11.1/lib/msal-browser.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
