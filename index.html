@@ -48,6 +48,7 @@
       <button data-k="0">0</button>
       <button class="ghost" id="backspace-btn" aria-label="Löschen">⌫</button>
     </div>
+    <button class="forgot-pin-btn" id="forgot-pin-btn">PIN vergessen?</button>
   </div>
 </div>
 
@@ -235,10 +236,17 @@
   <!-- --- Tab: Liste --- -->
   <main class="tab-panel" id="tab-liste">
     <div class="list-header">
-      <h2>Alle Rechnungen</h2>
+      <h2>Auf diesem iPhone erstellt</h2>
       <div class="sync-badge" id="sync-badge">● Lokal gespeichert</div>
     </div>
     <div id="invoice-list" class="invoice-list"></div>
+
+    <div class="list-header" style="margin-top:22px">
+      <h2>Archiv (OneDrive)</h2>
+      <button class="archiv-refresh-btn" id="archiv-refresh-btn" title="Aktualisieren">⟳</button>
+    </div>
+    <p class="hint" id="archiv-status">Noch nicht geladen.</p>
+    <div id="archiv-list" class="invoice-list"></div>
   </main>
 
   <!-- --- Tab: Mehr --- -->

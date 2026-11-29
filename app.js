@@ -318,6 +318,25 @@ async function initLock() {
   }
 }
 
+let forgotPinArmed = false;
+document.getElementById("forgot-pin-btn").addEventListener("click", () => {
+  if (!forgotPinArmed) {
+    forgotPinArmed = true;
+    shakeError("Nochmal tippen: löscht die PIN (Rechnungsdaten bleiben erhalten).");
+    setTimeout(() => { forgotPinArmed = false; }, 4000);
+    return;
+  }
+  forgotPinArmed = false;
+  localStorage.removeItem("pmi_pin_hash");
+  localStorage.removeItem("pmi_pin_len");
+  localStorage.removeItem("pmi_biometric");
+  localStorage.removeItem("pmi_webauthn_id");
+  pinBuffer = ""; renderDots();
+  pinMode = "setup"; subEl.textContent = "Neue PIN vergeben";
+  errEl.hidden = true;
+  document.getElementById("biometric-btn").hidden = true;
+});
+
 /* =========================================================================
    FORMULAR-LOGIK
    ========================================================================= */
