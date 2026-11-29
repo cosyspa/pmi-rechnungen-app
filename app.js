@@ -677,7 +677,7 @@ function initMsal() {
     auth: {
       clientId,
       authority: "https://login.microsoftonline.com/common",
-      redirectUri: window.location.href.split("#")[0],
+      redirectUri: window.location.href.split("#")[0].replace(/index\.html$/, ""),
     },
     cache: { cacheLocation: "localStorage" },
   });
@@ -689,9 +689,25 @@ function setOnedriveStatus(text) {
   if (el) el.textContent = text;
 }
 
+function cleareStuckMsalInteraction() {
+  // MSAL merkt sich laufende Anmeldeversuche in session-/localStorage. Wird ein
+  // Popup geschlossen/abgebrochen oder die Seite neu geladen, bevor MSAL das
+  // selbst aufraeumt, bleibt dieser Merker stehen und blockiert jeden
+  // weiteren Login-Versuch mit "interaction_in_progress" - auch nach
+  // Neustart der App, da localStorage persistiert. Vor jedem Verbindungs-
+  // versuch wird er deshalb vorsorglich entfernt.
+  for (const storage of [window.sessionStorage, window.localStorage]) {
+    for (let i = storage.length - 1; i >= 0; i--) {
+      const key = storage.key(i);
+      if (key && key.includes("interaction.status")) storage.removeItem(key);
+    }
+  }
+}
+
 async function connectOneDrive() {
   const app = initMsal();
   if (!app) { showToast("Bitte zuerst eine Client-ID speichern."); return; }
+  cleareStuckMsalInteraction();
   try {
     await app.initialize();
     const result = await app.loginPopup({ scopes: GRAPH_SCOPES });
@@ -699,6 +715,7 @@ async function connectOneDrive() {
     setOnedriveStatus(`Verbunden als ${result.account.username}`);
     showToast("Mit OneDrive verbunden.");
   } catch (e) {
+    cleareStuckMsalInteraction();
     setOnedriveStatus("Verbindung fehlgeschlagen.");
     showToast(`OneDrive-Anmeldung fehlgeschlagen: ${e.message || e}`);
   }
@@ -714,10 +731,12 @@ async function getGraphToken() {
     const result = await app.acquireTokenSilent({ scopes: GRAPH_SCOPES, account: accounts[0] });
     return result.accessToken;
   } catch (e) {
+    cleareStuckMsalInteraction();
     try {
       const result = await app.acquireTokenPopup({ scopes: GRAPH_SCOPES, account: accounts[0] });
       return result.accessToken;
     } catch (e2) {
+      cleareStuckMsalInteraction();
       return null;
     }
   }
@@ -744,6 +763,78 @@ async function syncToOneDrive() {
     setOnedriveStatus("Sync fehlgeschlagen (offline?).");
   }
 }
+
+/* =========================================================================
+   ARCHIV-ANSICHT: alle PDF-Rechnungen, die direkt im OneDrive-Ordner liegen
+   (egal ob vom iPhone, vom Mac oder manuell dort abgelegt) - nur PDFs,
+   keine Word-/DOCX-Dateien. Rein lesend, kein lokaler Abgleich/Import.
+   ========================================================================= */
+const GRAPH_RECHNUNGEN_ORDNER = "APICS Andreas Schoen/Abrechnungen PMI/Rechnungen";
+
+function istPdf(name) { return typeof name === "string" && name.toLowerCase().endsWith(".pdf"); }
+
+async function listOneDrivePdfs() {
+  const token = await getGraphToken();
+  if (!token) return null;
+  const headers = { Authorization: `Bearer ${token}` };
+  const pfadFuerGraph = (pfad) => `https://graph.microsoft.com/v1.0/me/drive/root:/${encodeURI(pfad)}:/children?$select=name,file,folder,lastModifiedDateTime,@microsoft.graph.downloadUrl&$top=200`;
+
+  const topResp = await fetch(pfadFuerGraph(GRAPH_RECHNUNGEN_ORDNER), { headers });
+  if (!topResp.ok) throw new Error(`Graph-Fehler beim Ordner-Listing (${topResp.status})`);
+  const topItems = (await topResp.json()).value || [];
+
+  const pdfs = [];
+  for (const it of topItems) {
+    if (it.file && istPdf(it.name)) {
+      pdfs.push({ name: it.name, downloadUrl: it["@microsoft.graph.downloadUrl"], geaendert: it.lastModifiedDateTime });
+    }
+  }
+  const unterordner = topItems.filter(it => it.folder);
+  const ergebnisse = await Promise.all(unterordner.map(ordner =>
+    fetch(pfadFuerGraph(`${GRAPH_RECHNUNGEN_ORDNER}/${ordner.name}`), { headers })
+      .then(r => r.ok ? r.json() : { value: [] })
+      .then(d => (d.value || []).filter(f => f.file && istPdf(f.name)))
+      .catch(() => [])
+  ));
+  for (const liste of ergebnisse) {
+    for (const f of liste) {
+      pdfs.push({ name: f.name, downloadUrl: f["@microsoft.graph.downloadUrl"], geaendert: f.lastModifiedDateTime });
+    }
+  }
+  pdfs.sort((a, b) => (b.geaendert || "").localeCompare(a.geaendert || ""));
+  return pdfs;
+}
+
+async function refreshOneDrivePdfList() {
+  const statusEl = document.getElementById("archiv-status");
+  const listEl = document.getElementById("archiv-list");
+  const token = await getGraphToken();
+  if (!token) {
+    statusEl.textContent = "Nicht mit OneDrive verbunden (siehe \"Mehr\").";
+    listEl.innerHTML = "";
+    return;
+  }
+  statusEl.textContent = "Lade...";
+  try {
+    const pdfs = await listOneDrivePdfs();
+    if (!pdfs.length) {
+      statusEl.textContent = "Keine PDF-Rechnungen im OneDrive-Ordner gefunden.";
+      listEl.innerHTML = "";
+      return;
+    }
+    statusEl.textContent = `${pdfs.length} PDF-Rechnung(en) im Ordner.`;
+    listEl.innerHTML = pdfs.map(p => `
+      <a class="archive-item" href="${p.downloadUrl}" target="_blank" rel="noopener">
+        <span class="ai-name">${p.name.replace(/\.pdf$/i, "")}</span>
+        <span class="ai-icon">⬇</span>
+      </a>`).join("");
+  } catch (e) {
+    statusEl.textContent = `Laden fehlgeschlagen: ${e.message || e}`;
+    listEl.innerHTML = "";
+  }
+}
+document.getElementById("archiv-refresh-btn").addEventListener("click", refreshOneDrivePdfList);
+document.querySelector('.tab[data-tab="liste"]').addEventListener("click", refreshOneDrivePdfList);
 
 document.getElementById("save-client-id-btn").addEventListener("click", () => {
   const val = F("f-client-id").value.trim();

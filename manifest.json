@@ -2,7 +2,7 @@
   "name": "PMI Rechnungen",
   "short_name": "PMI Rechnungen",
   "description": "Rechnungserstellung für PMI-Trainerhonorare",
-  "start_url": "./index.html",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
