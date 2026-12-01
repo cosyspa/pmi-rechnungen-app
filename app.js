@@ -194,14 +194,16 @@ async function holeMacBelegteNummern() {
   if (macBelegteNummernGeladen) return macBelegteNummernCache || {};
   try {
     const token = await getGraphToken();
-    if (!token) return {};
+    if (!token) { showToast("DEBUG macNr: kein Token"); return {}; }
     const url = `https://graph.microsoft.com/v1.0/me/drive/root:/${encodeURI(GRAPH_NUMMERN_PFAD)}:/content`;
     const resp = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
-    if (!resp.ok) return {};
+    if (!resp.ok) { showToast(`DEBUG macNr: HTTP ${resp.status}`); return {}; }
     macBelegteNummernCache = await resp.json();
     macBelegteNummernGeladen = true;
+    showToast(`DEBUG macNr: OK ${JSON.stringify(macBelegteNummernCache)}`);
     return macBelegteNummernCache;
   } catch (e) {
+    showToast(`DEBUG macNr: Fehler ${e.message || e}`);
     return {};
   }
 }
