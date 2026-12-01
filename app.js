@@ -181,9 +181,36 @@ async function dbDelete(rn) {
     tx.onerror = () => reject(tx.error);
   });
 }
+const GRAPH_NUMMERN_PFAD = "APICS Andreas Schoen/Abrechnungen PMI/Automatisierung/mac_belegte_nummern.json";
+let macBelegteNummernCache = null; // erst erfolgreich geladene Daten, sonst null
+let macBelegteNummernGeladen = false; // ob schon (auch erfolglos) ein Versuch lief
+
+async function holeMacBelegteNummern() {
+  // Vom Mac exportierte, bereits vergebene Rechnungsnummern pro Jahr (siehe
+  // tracking_io.export_belegte_nummern) - damit der Nummern-Vorschlag auf dem
+  // iPhone auch Rechnungen kennt, die nur auf dem Mac existieren. Bewusst NICHT
+  // aus den Dateinamen im OneDrive-Archiv abgeleitet (manche Alt-Dateinamen
+  // kodieren den Monat statt der Nr und wuerden falsche Zahlen liefern).
+  if (macBelegteNummernGeladen) return macBelegteNummernCache || {};
+  try {
+    const token = await getGraphToken();
+    if (!token) return {};
+    const url = `https://graph.microsoft.com/v1.0/me/drive/root:/${encodeURI(GRAPH_NUMMERN_PFAD)}:/content`;
+    const resp = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+    if (!resp.ok) return {};
+    macBelegteNummernCache = await resp.json();
+    macBelegteNummernGeladen = true;
+    return macBelegteNummernCache;
+  } catch (e) {
+    return {};
+  }
+}
+
 async function naechsteNr(jahr) {
   const alle = await dbGetAll();
   const belegt = new Set(alle.filter(r => r.jahr === jahr).map(r => r.nr));
+  const macNummern = await holeMacBelegteNummern();
+  for (const n of (macNummern[String(jahr)] || [])) belegt.add(n);
   let nr = 1;
   while (belegt.has(nr)) nr++;
   return nr;
