@@ -1,4 +1,4 @@
-const CACHE = "pmi-rechnungen-v2";
+const CACHE = "pmi-rechnungen-v3";
 const APP_SHELL = ["./", "./index.html", "./style.css", "./app.js", "./manifest.json"];
 const ASSETS = [
   "./",
@@ -35,7 +35,9 @@ self.addEventListener("fetch", (event) => {
     // Updates sofort beim naechsten Oeffnen ankommen - Cache nur als
     // Offline-Fallback, nie als "stale" Vorschau einer veralteten Version.
     event.respondWith(
-      fetch(event.request)
+      fetch(event.request, { cache: "no-store" }) // Browser-HTTP-Cache bewusst umgehen,
+      // sonst liefert z.B. GitHub Pages' Cache-Control-Header eine veraltete
+      // Version, obwohl der Service Worker selbst "netzwerk-zuerst" versucht.
         .then((resp) => {
           if (resp && resp.ok) {
             const copy = resp.clone();
