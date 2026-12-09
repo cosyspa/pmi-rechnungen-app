@@ -625,14 +625,6 @@ async function setInvoiceStatus(rn, neuerStatus) {
   syncToOneDrive(); // nicht blockierend - haelt die OneDrive-Kopie aktuell
 }
 
-async function cycleStatus(rn) {
-  const alle = await dbGetAll();
-  const r = alle.find(x => x.rechnungsnummer === rn);
-  if (!r) return;
-  const naechsterIndex = (STATUS_OPTIONEN.indexOf(r.status) + 1) % STATUS_OPTIONEN.length;
-  await setInvoiceStatus(rn, STATUS_OPTIONEN[naechsterIndex]);
-}
-
 async function refreshInvoiceList() {
   const alle = (await dbGetAll()).sort((a, b) => (b.jahr - a.jahr) || (b.nr - a.nr));
   const el = document.getElementById("invoice-list");
@@ -645,17 +637,22 @@ async function refreshInvoiceList() {
       </div>
       <div style="text-align:right">
         <div class="ii-sum">${euro(r.summe)}</div>
-        <button class="ii-status" data-status="${r.status}" data-rn="${r.rechnungsnummer}" title="Tippen, um Status zu wechseln">${r.status}</button>
+        <select class="ii-status" data-status="${r.status}" data-rn="${r.rechnungsnummer}">
+          ${STATUS_OPTIONEN.map(s => `<option value="${s}" ${s === r.status ? "selected" : ""}>${s}</option>`).join("")}
+        </select>
       </div>
     </div>`).join("");
   el.querySelectorAll(".invoice-item").forEach(it => it.addEventListener("click", (ev) => {
     if (ev.target.closest(".ii-status")) return;
     openDetail(it.dataset.rn);
   }));
-  el.querySelectorAll(".ii-status").forEach(btn => btn.addEventListener("click", (ev) => {
-    ev.stopPropagation();
-    cycleStatus(btn.dataset.rn);
-  }));
+  el.querySelectorAll(".ii-status").forEach(sel => {
+    sel.addEventListener("click", (ev) => ev.stopPropagation());
+    sel.addEventListener("change", () => {
+      sel.dataset.status = sel.value;
+      setInvoiceStatus(sel.dataset.rn, sel.value);
+    });
+  });
 }
 
 function renderStatusPicker(r) {
@@ -904,11 +901,6 @@ async function setzeArchivStatus(dateiname, neuerStatus) {
   syncArchivOverridesToOneDrive(); // nicht blockierend - Mac-Skript wendet es beim naechsten Lauf an
 }
 
-async function cycleArchivStatus(dateiname, aktuellerStatus) {
-  const naechsterIndex = (STATUS_OPTIONEN.indexOf(aktuellerStatus) + 1) % STATUS_OPTIONEN.length;
-  await setzeArchivStatus(dateiname, STATUS_OPTIONEN[naechsterIndex]);
-}
-
 async function listOneDrivePdfs() {
   const token = await getGraphToken();
   if (!token) return null;
@@ -971,7 +963,9 @@ async function refreshOneDrivePdfList() {
     listEl.innerHTML = pdfs.map(p => {
       const status = overrides[p.name] || macStatus[p.name] || null;
       const statusHtml = status
-        ? `<button type="button" class="ii-status" data-status="${status}" data-name="${p.name}" title="Tippen, um Status zu wechseln">${status}</button>`
+        ? `<select class="ii-status" data-status="${status}" data-name="${p.name}">
+            ${STATUS_OPTIONEN.map(s => `<option value="${s}" ${s === status ? "selected" : ""}>${s}</option>`).join("")}
+          </select>`
         : "";
       return `
       <div class="archive-item">
@@ -983,7 +977,10 @@ async function refreshOneDrivePdfList() {
       </div>`;
     }).join("");
     listEl.querySelectorAll(".ai-dl-btn").forEach(btn => btn.addEventListener("click", () => oeffneArchivPdf(btn.dataset.id, btn.dataset.name)));
-    listEl.querySelectorAll(".ii-status").forEach(btn => btn.addEventListener("click", () => cycleArchivStatus(btn.dataset.name, btn.dataset.status)));
+    listEl.querySelectorAll(".ii-status").forEach(sel => sel.addEventListener("change", () => {
+      sel.dataset.status = sel.value;
+      setzeArchivStatus(sel.dataset.name, sel.value);
+    }));
   } catch (e) {
     statusEl.textContent = `Laden fehlgeschlagen: ${e.message || e}`;
     listEl.innerHTML = "";
