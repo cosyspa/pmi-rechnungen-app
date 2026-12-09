@@ -127,6 +127,24 @@ Graph-Verbindung (nicht über einen rohen Download-Link, der bei privaten
 OneDrive-Konten 404-Fehler verursachen kann) und öffnet es über den
 Teilen-Dialog bzw. in einem neuen Tab.
 
+**Status auch im Archiv sehen und ändern**: Rechnungen, die ihren Status in
+der Tracking-Datei eingetragen haben, zeigen daneben ein Status-Badge
+(Erstellt/Versendet/Bezahlt) - antippen schaltet weiter, genau wie bei den
+auf dem iPhone erstellten Rechnungen. Das ist zweistufig, nicht sofort:
+1. Der Mac exportiert bei jedem Lauf von `import_from_iphone.py` den
+   aktuellen Status aller Rechnungen mit PDF nach
+   `mac_rechnung_status.json` - die App zeigt also immer den Stand vom
+   letzten Mac-Durchlauf, nicht live.
+2. Änderst du den Status im Archiv auf dem iPhone, schreibt die App das in
+   `iphone_archiv_status_overrides.json` nach OneDrive - erst beim
+   nächsten `import_from_iphone.py`-Lauf auf dem Mac wird das tatsächlich
+   in die Tracking-Datei übernommen (danach exportiert Schritt 1 den neuen
+   Stand sofort mit zurück, die Badge-Anzeige auf dem iPhone bestätigt sich
+   also selbst beim nächsten Laden).
+
+Kurz: `import_from_iphone.py` regelmäßig laufen lassen, damit beide
+Richtungen aktuell bleiben - genau wie beim Nummern-Vorschlag unten.
+
 ### Nummern-Vorschlag kennt auch Mac-Rechnungen
 
 Bei bestehender OneDrive-Verbindung liest die App zusätzlich

@@ -169,13 +169,13 @@ main.tab-panel.active { display: block; }
 .invoice-item .ii-rn { font-weight: 600; color: var(--navy); font-size: 0.9rem; }
 .invoice-item .ii-sub { font-size: 0.8rem; color: var(--text-muted); }
 .invoice-item .ii-sum { font-weight: 600; color: var(--teal-dark); font-variant-numeric: tabular-nums; }
-.invoice-item .ii-status {
+.ii-status {
   font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.03em;
   padding: 2px 8px; border-radius: 20px; background: #eef2f6; color: var(--text-muted);
   border: none; font-family: inherit; -webkit-tap-highlight-color: transparent;
 }
-.invoice-item .ii-status[data-status="Versendet"] { background: #fef3e2; color: #b5791a; }
-.invoice-item .ii-status[data-status="Bezahlt"] { background: #e3f6ea; color: #1c8a4a; }
+.ii-status[data-status="Versendet"] { background: #fef3e2; color: #b5791a; }
+.ii-status[data-status="Bezahlt"] { background: #e3f6ea; color: #1c8a4a; }
 
 .status-picker { display: flex; gap: 8px; margin-top: 14px; }
 .status-picker button {
@@ -194,11 +194,14 @@ main.tab-panel.active { display: block; }
 .archive-item {
   background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
   padding: 12px 16px; display: flex; justify-content: space-between; align-items: center;
-  gap: 10px; text-decoration: none; width: 100%; text-align: left; font-family: inherit;
-  -webkit-tap-highlight-color: transparent;
+  gap: 10px;
 }
 .archive-item .ai-name { font-size: 0.85rem; color: var(--navy); word-break: break-word; }
-.archive-item .ai-icon { font-size: 1.1rem; color: var(--teal-dark); flex-shrink: 0; }
+.archive-item .ai-right { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+.archive-item .ai-dl-btn {
+  font-size: 1.1rem; color: var(--teal-dark); background: none; border: none;
+  padding: 4px; font-family: inherit; -webkit-tap-highlight-color: transparent;
+}
 
 .archiv-refresh-btn {
   background: none; border: none; color: var(--teal-dark); font-size: 1.1rem; padding: 4px 6px;

@@ -854,8 +854,60 @@ async function syncToOneDrive() {
    keine Word-/DOCX-Dateien. Rein lesend, kein lokaler Abgleich/Import.
    ========================================================================= */
 const GRAPH_RECHNUNGEN_ORDNER = "APICS Andreas Schoen/Abrechnungen PMI/Rechnungen";
+const GRAPH_STATUS_PFAD = "APICS Andreas Schoen/Abrechnungen PMI/Automatisierung/mac_rechnung_status.json";
+const GRAPH_ARCHIV_OVERRIDES_PFAD = "APICS Andreas Schoen/Abrechnungen PMI/Automatisierung/iphone_archiv_status_overrides.json";
+const ARCHIV_OVERRIDES_KEY = "pmi_archiv_status_overrides";
 
 function istPdf(name) { return typeof name === "string" && name.toLowerCase().endsWith(".pdf"); }
+
+async function holeMacRechnungStatus() {
+  // Vom Mac exportierte {Dateiname: Status}-Zuordnung (siehe
+  // tracking_io.export_rechnung_status) - fuer Archiv-PDFs, die keinen
+  // eigenen lokalen Datensatz haben (nicht auf dem iPhone erstellt).
+  try {
+    const token = await getGraphToken();
+    if (!token) return {};
+    const url = `https://graph.microsoft.com/v1.0/me/drive/root:/${encodeURI(GRAPH_STATUS_PFAD)}:/content`;
+    const resp = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+    if (!resp.ok) return {};
+    return await resp.json();
+  } catch (e) {
+    return {};
+  }
+}
+
+function holeArchivOverrides() {
+  try { return JSON.parse(localStorage.getItem(ARCHIV_OVERRIDES_KEY) || "{}"); } catch (e) { return {}; }
+}
+function setzeArchivOverrides(overrides) {
+  localStorage.setItem(ARCHIV_OVERRIDES_KEY, JSON.stringify(overrides));
+}
+
+async function syncArchivOverridesToOneDrive() {
+  const token = await getGraphToken();
+  if (!token) return;
+  try {
+    const url = `https://graph.microsoft.com/v1.0/me/drive/root:/${encodeURI(GRAPH_ARCHIV_OVERRIDES_PFAD)}:/content`;
+    await fetch(url, {
+      method: "PUT",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify(holeArchivOverrides(), null, 2),
+    });
+  } catch (e) { /* naechster Sync-Versuch holt es automatisch nach */ }
+}
+
+async function setzeArchivStatus(dateiname, neuerStatus) {
+  const overrides = holeArchivOverrides();
+  overrides[dateiname] = neuerStatus;
+  setzeArchivOverrides(overrides);
+  await refreshOneDrivePdfList();
+  syncArchivOverridesToOneDrive(); // nicht blockierend - Mac-Skript wendet es beim naechsten Lauf an
+}
+
+async function cycleArchivStatus(dateiname, aktuellerStatus) {
+  const naechsterIndex = (STATUS_OPTIONEN.indexOf(aktuellerStatus) + 1) % STATUS_OPTIONEN.length;
+  await setzeArchivStatus(dateiname, STATUS_OPTIONEN[naechsterIndex]);
+}
 
 async function listOneDrivePdfs() {
   const token = await getGraphToken();
@@ -907,12 +959,31 @@ async function refreshOneDrivePdfList() {
       return;
     }
     statusEl.textContent = `${pdfs.length} PDF-Rechnung(en) im Ordner.`;
-    listEl.innerHTML = pdfs.map(p => `
-      <button type="button" class="archive-item" data-id="${p.id}" data-name="${p.name}">
+
+    const macStatus = await holeMacRechnungStatus();
+    const overrides = holeArchivOverrides();
+    let overridesGeaendert = false;
+    for (const name of Object.keys(overrides)) {
+      if (macStatus[name] === overrides[name]) { delete overrides[name]; overridesGeaendert = true; }
+    }
+    if (overridesGeaendert) setzeArchivOverrides(overrides);
+
+    listEl.innerHTML = pdfs.map(p => {
+      const status = overrides[p.name] || macStatus[p.name] || null;
+      const statusHtml = status
+        ? `<button type="button" class="ii-status" data-status="${status}" data-name="${p.name}" title="Tippen, um Status zu wechseln">${status}</button>`
+        : "";
+      return `
+      <div class="archive-item">
         <span class="ai-name">${p.name.replace(/\.pdf$/i, "")}</span>
-        <span class="ai-icon">⬇</span>
-      </button>`).join("");
-    listEl.querySelectorAll(".archive-item").forEach(btn => btn.addEventListener("click", () => oeffneArchivPdf(btn.dataset.id, btn.dataset.name)));
+        <div class="ai-right">
+          ${statusHtml}
+          <button type="button" class="ai-dl-btn" data-id="${p.id}" data-name="${p.name}" title="Herunterladen">⬇</button>
+        </div>
+      </div>`;
+    }).join("");
+    listEl.querySelectorAll(".ai-dl-btn").forEach(btn => btn.addEventListener("click", () => oeffneArchivPdf(btn.dataset.id, btn.dataset.name)));
+    listEl.querySelectorAll(".ii-status").forEach(btn => btn.addEventListener("click", () => cycleArchivStatus(btn.dataset.name, btn.dataset.status)));
   } catch (e) {
     statusEl.textContent = `Laden fehlgeschlagen: ${e.message || e}`;
     listEl.innerHTML = "";
