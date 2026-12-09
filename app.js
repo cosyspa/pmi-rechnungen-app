@@ -861,7 +861,7 @@ async function listOneDrivePdfs() {
   const token = await getGraphToken();
   if (!token) return null;
   const headers = { Authorization: `Bearer ${token}` };
-  const pfadFuerGraph = (pfad) => `https://graph.microsoft.com/v1.0/me/drive/root:/${encodeURI(pfad)}:/children?$select=name,file,folder,lastModifiedDateTime,@microsoft.graph.downloadUrl&$top=200`;
+  const pfadFuerGraph = (pfad) => `https://graph.microsoft.com/v1.0/me/drive/root:/${encodeURI(pfad)}:/children?$select=id,name,file,folder,lastModifiedDateTime&$top=200`;
 
   const topResp = await fetch(pfadFuerGraph(GRAPH_RECHNUNGEN_ORDNER), { headers });
   if (!topResp.ok) throw new Error(`Graph-Fehler beim Ordner-Listing (${topResp.status})`);
@@ -870,7 +870,7 @@ async function listOneDrivePdfs() {
   const pdfs = [];
   for (const it of topItems) {
     if (it.file && istPdf(it.name)) {
-      pdfs.push({ name: it.name, downloadUrl: it["@microsoft.graph.downloadUrl"], geaendert: it.lastModifiedDateTime });
+      pdfs.push({ id: it.id, name: it.name, geaendert: it.lastModifiedDateTime });
     }
   }
   const unterordner = topItems.filter(it => it.folder);
@@ -882,7 +882,7 @@ async function listOneDrivePdfs() {
   ));
   for (const liste of ergebnisse) {
     for (const f of liste) {
-      pdfs.push({ name: f.name, downloadUrl: f["@microsoft.graph.downloadUrl"], geaendert: f.lastModifiedDateTime });
+      pdfs.push({ id: f.id, name: f.name, geaendert: f.lastModifiedDateTime });
     }
   }
   pdfs.sort((a, b) => (b.geaendert || "").localeCompare(a.geaendert || ""));
@@ -908,15 +908,46 @@ async function refreshOneDrivePdfList() {
     }
     statusEl.textContent = `${pdfs.length} PDF-Rechnung(en) im Ordner.`;
     listEl.innerHTML = pdfs.map(p => `
-      <a class="archive-item" href="${p.downloadUrl}" target="_blank" rel="noopener">
+      <button type="button" class="archive-item" data-id="${p.id}" data-name="${p.name}">
         <span class="ai-name">${p.name.replace(/\.pdf$/i, "")}</span>
         <span class="ai-icon">⬇</span>
-      </a>`).join("");
+      </button>`).join("");
+    listEl.querySelectorAll(".archive-item").forEach(btn => btn.addEventListener("click", () => oeffneArchivPdf(btn.dataset.id, btn.dataset.name)));
   } catch (e) {
     statusEl.textContent = `Laden fehlgeschlagen: ${e.message || e}`;
     listEl.innerHTML = "";
   }
 }
+
+async function oeffneArchivPdf(itemId, dateiname) {
+  // Bewusst NICHT die von Graph gelieferte "@microsoft.graph.downloadUrl"
+  // verwenden - die fuehrte bei einem privaten (Consumer-)OneDrive-Konto
+  // zu 404-Fehlern beim Oeffnen (vermutlich abgelaufener/instabiler Link).
+  // Stattdessen den Inhalt direkt ueber den authentifizierten Graph-Request
+  // laden und als Blob oeffnen - das funktioniert zuverlaessig.
+  showToast("PDF wird geladen...");
+  try {
+    const token = await getGraphToken();
+    if (!token) { showToast("Nicht mit OneDrive verbunden."); return; }
+    const resp = await fetch(`https://graph.microsoft.com/v1.0/me/drive/items/${itemId}/content`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!resp.ok) throw new Error(`Graph-Fehler (${resp.status})`);
+    const blob = await resp.blob();
+    const file = new File([blob], dateiname, { type: "application/pdf" });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file], title: dateiname });
+    } else {
+      const url = URL.createObjectURL(blob);
+      window.open(url, "_blank");
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    }
+  } catch (e) {
+    if (e && e.name === "AbortError") return; // Nutzer hat Teilen-Dialog abgebrochen
+    showToast(`PDF konnte nicht geladen werden: ${e.message || e}`);
+  }
+}
+
 document.getElementById("archiv-refresh-btn").addEventListener("click", refreshOneDrivePdfList);
 document.querySelector('.tab[data-tab="liste"]').addEventListener("click", refreshOneDrivePdfList);
 

@@ -122,6 +122,10 @@ unabhängig davon, ob sie vom iPhone, vom Mac oder manuell dort abgelegt
 wurden. Word-Dateien (.docx) werden dabei bewusst ausgeblendet. Das ist eine
 reine Leseansicht (kein Import/Abgleich) und braucht die aktive
 OneDrive-Verbindung von oben; ohne Verbindung steht dort nur ein Hinweis.
+Antippen eines Eintrags lädt das PDF direkt über die authentifizierte
+Graph-Verbindung (nicht über einen rohen Download-Link, der bei privaten
+OneDrive-Konten 404-Fehler verursachen kann) und öffnet es über den
+Teilen-Dialog bzw. in einem neuen Tab.
 
 ### Nummern-Vorschlag kennt auch Mac-Rechnungen
 
