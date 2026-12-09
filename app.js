@@ -612,6 +612,27 @@ function buildPdf(rechnung) {
 /* =========================================================================
    LISTE / DETAIL / TEILEN
    ========================================================================= */
+const STATUS_OPTIONEN = ["Erstellt", "Versendet", "Bezahlt"];
+
+async function setInvoiceStatus(rn, neuerStatus) {
+  const alle = await dbGetAll();
+  const r = alle.find(x => x.rechnungsnummer === rn);
+  if (!r || r.status === neuerStatus) return;
+  r.status = neuerStatus;
+  await dbPut(r);
+  await refreshInvoiceList();
+  if (currentDetailRn === rn) renderStatusPicker(r);
+  syncToOneDrive(); // nicht blockierend - haelt die OneDrive-Kopie aktuell
+}
+
+async function cycleStatus(rn) {
+  const alle = await dbGetAll();
+  const r = alle.find(x => x.rechnungsnummer === rn);
+  if (!r) return;
+  const naechsterIndex = (STATUS_OPTIONEN.indexOf(r.status) + 1) % STATUS_OPTIONEN.length;
+  await setInvoiceStatus(rn, STATUS_OPTIONEN[naechsterIndex]);
+}
+
 async function refreshInvoiceList() {
   const alle = (await dbGetAll()).sort((a, b) => (b.jahr - a.jahr) || (b.nr - a.nr));
   const el = document.getElementById("invoice-list");
@@ -624,10 +645,25 @@ async function refreshInvoiceList() {
       </div>
       <div style="text-align:right">
         <div class="ii-sum">${euro(r.summe)}</div>
-        <span class="ii-status">${r.status}</span>
+        <button class="ii-status" data-status="${r.status}" data-rn="${r.rechnungsnummer}" title="Tippen, um Status zu wechseln">${r.status}</button>
       </div>
     </div>`).join("");
-  el.querySelectorAll(".invoice-item").forEach(it => it.addEventListener("click", () => openDetail(it.dataset.rn)));
+  el.querySelectorAll(".invoice-item").forEach(it => it.addEventListener("click", (ev) => {
+    if (ev.target.closest(".ii-status")) return;
+    openDetail(it.dataset.rn);
+  }));
+  el.querySelectorAll(".ii-status").forEach(btn => btn.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    cycleStatus(btn.dataset.rn);
+  }));
+}
+
+function renderStatusPicker(r) {
+  const el = document.getElementById("detail-status-picker");
+  if (!el) return;
+  el.innerHTML = STATUS_OPTIONEN.map(s => `
+    <button type="button" data-status="${s}" class="${s === r.status ? "active" : ""}">${s}</button>`).join("");
+  el.querySelectorAll("button").forEach(btn => btn.addEventListener("click", () => setInvoiceStatus(r.rechnungsnummer, btn.dataset.status)));
 }
 
 let currentDetailRn = null;
@@ -640,7 +676,9 @@ async function openDetail(rn) {
   document.getElementById("detail-body").innerHTML = `
     ${r.positionen.map(p => `<div class="preview-row"><span>${p.beschreibung.split("\n")[0]}</span><strong>${euro(p.betrag)}</strong></div>`).join("")}
     <div class="preview-row total"><span>Summe</span><strong>${euro(r.summe)}</strong></div>
-    <p class="hint" style="margin-top:10px">${r.empfaenger.name}, ${r.empfaenger.plzOrt}</p>`;
+    <p class="hint" style="margin-top:10px">${r.empfaenger.name}, ${r.empfaenger.plzOrt}</p>
+    <div class="status-picker" id="detail-status-picker"></div>`;
+  renderStatusPicker(r);
   document.getElementById("detail-sheet").hidden = false;
 }
 document.getElementById("detail-close-btn").addEventListener("click", () => { document.getElementById("detail-sheet").hidden = true; });

@@ -172,7 +172,23 @@ main.tab-panel.active { display: block; }
 .invoice-item .ii-status {
   font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.03em;
   padding: 2px 8px; border-radius: 20px; background: #eef2f6; color: var(--text-muted);
+  border: none; font-family: inherit; -webkit-tap-highlight-color: transparent;
 }
+.invoice-item .ii-status[data-status="Versendet"] { background: #fef3e2; color: #b5791a; }
+.invoice-item .ii-status[data-status="Bezahlt"] { background: #e3f6ea; color: #1c8a4a; }
+
+.status-picker { display: flex; gap: 8px; margin-top: 14px; }
+.status-picker button {
+  flex: 1; font-size: 0.78rem; padding: 8px 4px; border-radius: 10px;
+  border: 1px solid var(--border); background: var(--surface); color: var(--text-muted);
+  font-family: inherit;
+}
+.status-picker button.active {
+  border-color: transparent; font-weight: 600;
+}
+.status-picker button[data-status="Erstellt"].active { background: #eef2f6; color: var(--text-muted); }
+.status-picker button[data-status="Versendet"].active { background: #fef3e2; color: #b5791a; }
+.status-picker button[data-status="Bezahlt"].active { background: #e3f6ea; color: #1c8a4a; }
 .empty-state { text-align: center; color: var(--text-muted); padding: 40px 20px; font-size: 0.9rem; }
 
 .archive-item {
