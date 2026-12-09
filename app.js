@@ -938,8 +938,17 @@ async function oeffneArchivPdf(itemId, dateiname) {
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
       await navigator.share({ files: [file], title: dateiname });
     } else {
+      // Kein window.open() mit einer blob:-URL: in der installierten
+      // Homescreen-App reicht iOS das manchmal an eine NEUE Safari-Instanz
+      // weiter, die auf die blob:-Daten des ursprünglichen Kontexts keinen
+      // Zugriff mehr hat - Ergebnis ist ein Github-Pages-404. Stattdessen im
+      // selben Dokument einen Download anstossen (bleibt im selben Kontext).
       const url = URL.createObjectURL(blob);
-      window.open(url, "_blank");
+      const a = document.createElement("a");
+      a.href = url; a.download = dateiname; a.rel = "noopener";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 60000);
     }
   } catch (e) {
